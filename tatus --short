@@ -1,0 +1,185 @@
+[33ma9a65db[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mlocal-recovery[m[33m)[m Save latest BandiGo project
+ .env.example                                  |   57 [32m+[m
+ .eslintignore                                 |    1 [32m+[m
+ .eslintrc.json                                |    7 [32m+[m
+ .gitignore                                    |   34 [32m+[m
+ README.md                                     |  133 [32m+[m
+ app/api/ai/dish-photo/route.ts                |   89 [32m+[m
+ app/api/ai/insights/route.ts                  |  151 [32m+[m
+ app/api/ai/menu-chat/route.ts                 |  126 [32m+[m
+ app/api/ai/menu-from-image/route.ts           |  133 [32m+[m
+ app/api/ai/menu-writer/route.ts               |   94 [32m+[m
+ app/api/ai/translate/route.ts                 |  151 [32m+[m
+ app/api/auth/change-phone/route.ts            |   85 [32m+[m
+ app/api/auth/customer-continue/route.ts       |   89 [32m+[m
+ app/api/auth/device/route.ts                  |  191 [32m+[m
+ app/api/auth/language/route.ts                |   52 [32m+[m
+ app/api/auth/login/route.ts                   |  242 [32m+[m
+ app/api/auth/logout/route.ts                  |   11 [32m+[m
+ app/api/auth/pin-login/route.ts               |  265 [32m+[m
+ app/api/auth/register/route.ts                |  426 [32m++[m
+ app/api/auth/reset-password/route.ts          |   64 [32m+[m
+ app/api/auth/reverify/route.ts                |  106 [32m+[m
+ app/api/auth/send-otp/route.ts                |  218 [32m+[m
+ app/api/auth/send-reverify-otp/route.ts       |  136 [32m+[m
+ app/api/auth/set-pin/route.ts                 |  112 [32m+[m
+ app/api/auth/verify-otp/route.ts              |  126 [32m+[m
+ app/api/customer/orders/[id]/collect/route.ts |   90 [32m+[m
+ app/api/customer/orders/ready/route.ts        |   46 [32m+[m
+ app/api/customer/orders/route.ts              |   69 [32m+[m
+ app/api/join-requests/[id]/route.ts           |   68 [32m+[m
+ app/api/menu-images/[id]/route.ts             |   44 [32m+[m
+ app/api/menu-images/upload/route.ts           |   58 [32m+[m
+ app/api/orders/route.ts                       |  178 [32m+[m
+ app/api/owner/menu/[id]/route.ts              |  173 [32m+[m
+ app/api/owner/menu/bulk/route.ts              |  184 [32m+[m
+ app/api/owner/menu/route.ts                   |  291 [32m+[m
+ app/api/owner/truck/route.ts                  |   43 [32m+[m
+ app/api/staff/[id]/route.ts                   |  154 [32m+[m
+ app/api/staff/devices/[id]/route.ts           |   51 [32m+[m
+ app/api/staff/devices/route.ts                |  164 [32m+[m
+ app/api/staff/orders/[id]/route.ts            |  471 [32m++[m
+ app/api/staff/orders/route.ts                 |   84 [32m+[m
+ app/api/staff/route.ts                        |  155 [32m+[m
+ app/api/truck/[truckCode]/menu/route.ts       |   73 [32m+[m
+ app/api/truck/status/route.ts                 |  146 [32m+[m
+ app/auth/page.tsx                             | 1213 [32m++++[m
+ app/counter/menu/page.tsx                     |    8 [32m+[m
+ app/counter/page.tsx                          |    8 [32m+[m
+ app/customer/page.tsx                         |  400 [32m++[m
+ app/customer/scan/page.tsx                    |  397 [32m++[m
+ app/globals.css                               |   39 [32m+[m
+ app/kitchen/menu/page.tsx                     |    8 [32m+[m
+ app/kitchen/page.tsx                          |    8 [32m+[m
+ app/layout.tsx                                |  103 [32m+[m
+ app/login/page.tsx                            |    7 [32m+[m
+ app/owner/menu/page.tsx                       |    8 [32m+[m
+ app/owner/page.tsx                            |  366 [32m+[m
+ app/owner/qr/page.tsx                         |  204 [32m+[m
+ app/owner/staff/page.tsx                      |  979 [32m+++[m
+ app/page.tsx                                  |    7 [32m+[m
+ app/pending/page.tsx                          |   54 [32m+[m
+ app/t/[truckCode]/page.tsx                    |  152 [32m+[m
+ components/AuthShell.tsx                      |   57 [32m+[m
+ components/CustomerOrderReadyPopup.tsx        |  172 [32m+[m
+ components/CustomerShell.tsx                  |   21 [32m+[m
+ components/DevOtpPopup.tsx                    |  117 [32m+[m
+ components/Icon.tsx                           |   25 [32m+[m
+ components/LanguageSwitcher.tsx               |   85 [32m+[m
+ components/MenuManagementView.tsx             | 1903 [32m+++++[m
+ components/OrdersWorkspace.tsx                | 1520 [32m++++[m
+ components/PasswordStrengthMeter.tsx          |   78 [32m+[m
+ components/PinKeypad.tsx                      |   82 [32m+[m
+ components/ReverifyModal.tsx                  |  241 [32m+[m
+ components/RoleDashboardPlaceholder.tsx       |  140 [32m+[m
+ components/RoleSelectScreen.tsx               |  532 [32m++[m
+ components/SetDevicePinCard.tsx               |  197 [32m+[m
+ components/StaffIdleGuard.tsx                 |  257 [32m+[m
+ components/StaffNavTabs.tsx                   |   88 [32m+[m
+ components/StaffPinUnlock.tsx                 |  425 [32m++[m
+ components/StatusBanners.tsx                  |   79 [32m+[m
+ components/TruckMenuView.tsx                  |  765 [32m++[m
+ firestore.rules                               |   63 [32m+[m
+ lib/ai/gemini.ts                              |  289 [32m+[m
+ lib/ai/image-store.ts                         |   67 [32m+[m
+ lib/ai/limits.ts                              |   72 [32m+[m
+ lib/auth-server.ts                            |   88 [32m+[m
+ lib/cookies.ts                                |  337 [32m+[m
+ lib/firebase-admin.ts                         |   35 [32m+[m
+ lib/i18n.tsx                                  |  116 [32m+[m
+ lib/name.ts                                   |   20 [32m+[m
+ lib/orders.ts                                 |  422 [32m++[m
+ lib/otp.ts                                    |   33 [32m+[m
+ lib/password-validation.ts                    |   88 [32m+[m
+ lib/password.ts                               |   19 [32m+[m
+ lib/phone.ts                                  |   56 [32m+[m
+ lib/pin-validation.ts                         |   50 [32m+[m
+ lib/pin.ts                                    |   33 [32m+[m
+ lib/rate-limit.ts                             |   98 [32m+[m
+ lib/roles.ts                                  |   58 [32m+[m
+ lib/sms-provider.ts                           |  123 [32m+[m
+ lib/truck-code.ts                             |   29 [32m+[m
+ lib/truck-validation.ts                       |   16 [32m+[m
+ lib/trusted-device.ts                         |  140 [32m+[m
+ lib/types.ts                                  |  218 [32m+[m
+ lib/validation.ts                             |  166 [32m+[m
+ locales/en.json                               |  366 [32m+[m
+ locales/hi.json                               |  324 [32m+[m
+ locales/kn.json                               |  324 [32m+[m
+ locales/ta.json                               |  324 [32m+[m
+ locales/te.json                               |  324 [32m+[m
+ middleware.ts                                 |   72 [32m+[m
+ mobile                                        |    1 [32m+[m
+ next.config.mjs                               |   13 [32m+[m
+ package-lock.json                             | 9271 [32m+++++++++++++++++++++++++[m
+ package.json                                  |   42 [32m+[m
+ postcss.config.mjs                            |    9 [32m+[m
+ public/images/kitchen-chaat.jpg               |  Bin [31m0[m -> [32m746000[m bytes
+ public/images/kitchen-dosa.jpg                |  Bin [31m0[m -> [32m681365[m bytes
+ public/images/kitchen-featured.jpg            |  Bin [31m0[m -> [32m203924[m bytes
+ public/images/logo.png                        |  Bin [31m0[m -> [32m5039[m bytes
+ public/images/truck-hero.jpg                  |  Bin [31m0[m -> [32m81057[m bytes
+ scripts/translate-locales.ts                  |   59 [32m+[m
+ tailwind.config.ts                            |  198 [32m+[m
+ tsconfig.json                                 |   27 [32m+[m
+ 123 files changed, 30376 insertions(+)
+
+                   SSUUMMMMAARRYY OOFF LLEESSSS CCOOMMMMAANNDDSS
+
+      Commands marked with * may be preceded by a number, _N.
+      Notes in parentheses indicate the behavior if _N is given.
+      A key preceded by a caret indicates the Ctrl key; thus ^K is ctrl-K.
+
+  h  H                 Display this help.
+  q  :q  Q  :Q  ZZ     Exit.
+ ---------------------------------------------------------------------------
+
+                           MMOOVVIINNGG
+
+  e  ^E  j  ^N  CR  *  Forward  one line   (or _N lines).
+  y  ^Y  k  ^K  ^P  *  Backward one line   (or _N lines).
+  f  ^F  ^V  SPACE  *  Forward  one window (or _N lines).
+  b  ^B  ESC-v      *  Backward one window (or _N lines).
+  z                 *  Forward  one window (and set window to _N).
+  w                 *  Backward one window (and set window to _N).
+  ESC-SPACE         *  Forward  one window, but don't stop at end-of-file.
+  d  ^D             *  Forward  one half-window (and set half-window to _N).
+  u  ^U             *  Backward one half-window (and set half-window to _N).
+  ESC-)  RightArrow *  Right one half screen width (or _N positions).
+  ESC-(  LeftArrow  *  Left  one half screen width (or _N positions).
+  ESC-}  ^RightArrow   Right to last column displayed.
+  ESC-{  ^LeftArrow    Left  to first column.
+  F                    Forward forever; like "tail -f".
+  ESC-F                Like F but stop when search pattern is found.
+  r  ^R  ^L            Repaint screen.
+  R                    Repaint screen, discarding buffered input.
+        ---------------------------------------------------
+        Default "window" is the screen height.
+        Default "half-window" is half of the screen height.
+ ---------------------------------------------------------------------------
+
+                          SSEEAARRCCHHIINNGG
+
+  /_p_a_t_t_e_r_n          *  Search forward for (_N-th) matching line.
+  ?_p_a_t_t_e_r_n          *  Search backward for (_N-th) matching line.
+  n                 *  Repeat previous search (for _N-th occurrence).
+  N                 *  Repeat previous search in reverse direction.
+  ESC-n             *  Repeat previous search, spanning files.
+  ESC-N             *  Repeat previous search, reverse dir. & spanning files.
+  ^O^N  ^On         *  Search forward for (_N-th) OSC8 hyperlink.
+  ^O^P  ^Op         *  Search backward for (_N-th) OSC8 hyperlink.
+  ^O^L  ^Ol            Jump to the currently selected OSC8 hyperlink.
+  ESC-u                Undo (toggle) search highlighting.
+  ESC-U                Clear search highlighting.
+  &_p_a_t_t_e_r_n          *  Display only matching lines.
+        ---------------------------------------------------
+        A search pattern may begin with one or more of:
+        ^N or !  Search for NON-matching lines.
+        ^E or *  Search multiple files (pass thru END OF FILE).
+        ^F or @  Start search at FIRST file (for /) or last file (for ?).
+        ^K       Highlight matches, but don't move (KEEP position).
+        ^R       Don't use REGULAR EXPRESSIONS.
+        ^S _n     Search for match in _n-th parenthesized subpattern.
+        ^W       WRAP search if no match found.
+        ^L       Enter next character literally into pattern.
+ ---------------------------------------------------------------------------
