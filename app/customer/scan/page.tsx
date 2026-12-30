@@ -260,37 +260,41 @@ export default function CustomerScanPage() {
           {/* Camera Viewfinder */}
           <section className="flex flex-col items-center justify-center">
             <div className="relative w-full aspect-[4/4.3] max-h-[340px] rounded-[16px] bg-[#1C1C1C] overflow-hidden flex items-center justify-center shadow-sm">
-              {/* Live camera mount */}
+              {/* Live camera mount — suppress all Html5Qrcode injected UI */}
               <div
                 id="qr-reader"
-                className="absolute inset-0 w-full h-full [&_video]:w-full [&_video]:h-full [&_video]:object-cover"
+                className="absolute inset-0 w-full h-full [&_video]:w-full [&_video]:h-full [&_video]:object-cover [&_video]:absolute [&_video]:inset-0 [&>div:not(#qr-file-reader)]:hidden [&_img]:hidden [&_button]:hidden [&_select]:hidden"
               />
               {/* Hidden file decode container */}
               <div id="qr-file-reader" className="hidden" />
 
               {/* Subtle ambient vignette */}
-              <div className="absolute inset-0 bg-gradient-to-b from-[#1C1C1C]/25 via-transparent to-[#1C1C1C]/35 pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-[#1C1C1C]/25 via-transparent to-[#1C1C1C]/35 pointer-events-none z-10" />
 
-              {/* Centered QR Scan Frame */}
-              <div className="relative w-52 h-52 flex items-center justify-center pointer-events-none z-10">
-                {!cameraReady && (
-                  <Icon
-                    name="qr_code_2"
-                    className="text-white/20 !text-[120px] select-none"
-                  />
-                )}
-                {/* Four Flame Red Rounded Corner Brackets */}
-                <div className="absolute top-0 left-0 w-9 h-9 border-t-4 border-l-4 border-primary rounded-tl-xl" />
-                <div className="absolute top-0 right-0 w-9 h-9 border-t-4 border-r-4 border-primary rounded-tr-xl" />
-                <div className="absolute bottom-0 left-0 w-9 h-9 border-b-4 border-l-4 border-primary rounded-bl-xl" />
-                <div className="absolute bottom-0 right-0 w-9 h-9 border-b-4 border-r-4 border-primary rounded-br-xl" />
-                {/* Horizontal Red Scan Line */}
-                <div className="absolute left-3 right-3 h-0.5 bg-primary rounded-full animate-scan-line" />
+              {/* Centered QR Scan Frame overlay */}
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
+                <div className="relative w-52 h-52 flex items-center justify-center">
+                  {!cameraReady && (
+                    <Icon
+                      name="qr_code_2"
+                      className="text-white/20 !text-[120px] select-none"
+                    />
+                  )}
+                  {/* Four Flame Red Rounded Corner Brackets */}
+                  <div className="absolute top-0 left-0 w-9 h-9 border-t-4 border-l-4 border-primary rounded-tl-xl" />
+                  <div className="absolute top-0 right-0 w-9 h-9 border-t-4 border-r-4 border-primary rounded-tr-xl" />
+                  <div className="absolute bottom-0 left-0 w-9 h-9 border-b-4 border-l-4 border-primary rounded-bl-xl" />
+                  <div className="absolute bottom-0 right-0 w-9 h-9 border-b-4 border-r-4 border-primary rounded-br-xl" />
+                  {/* Horizontal Red Scan Line */}
+                  <div className="absolute left-3 right-3 h-0.5 bg-primary rounded-full animate-scan-line" />
+                </div>
               </div>
 
               {/* Status pill inside viewfinder */}
-              <div className="absolute bottom-4 z-10 px-3.5 py-1 rounded-full bg-[#1C1C1C]/70 text-white font-caption text-caption pointer-events-none">
-                {t('customer.alignHint')}
+              <div className="absolute bottom-4 left-0 right-0 flex justify-center z-20 pointer-events-none">
+                <span className="px-3.5 py-1 rounded-full bg-[#1C1C1C]/70 text-white font-caption text-caption">
+                  {t('customer.alignHint')}
+                </span>
               </div>
             </div>
 
