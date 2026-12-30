@@ -562,11 +562,6 @@ export function TruckMenuView({
                           {t('ownerMenu.unavailable')}
                         </span>
                       )}
-                      {item.aiDescription && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container-low border border-outline-variant font-caption text-[11px] font-semibold text-secondary">
-                          {t('customer.aiBadge')}
-                        </span>
-                      )}
                       {item.tags.map((tag) => (
                         <span
                           key={tag}
