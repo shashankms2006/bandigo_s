@@ -8,12 +8,15 @@ export interface SmsProvider {
 }
 
 /**
- * Local development OTP provider that prints the code to the server terminal.
- * Strictly blocked when NODE_ENV === 'production'.
+ * Development / staging OTP provider that prints the code to the server terminal.
+ * Allowed when NODE_ENV !== 'production' or ALLOW_CONSOLE_OTP === 'true'.
  */
 export class ConsoleOtpProvider implements SmsProvider {
   async sendOtp(e164Phone: string, code: string): Promise<SmsSendResult> {
-    if (process.env.NODE_ENV === 'production') {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.ALLOW_CONSOLE_OTP !== 'true'
+    ) {
       throw new Error('Console OTP provider is disabled in production.');
     }
 
@@ -23,7 +26,7 @@ export class ConsoleOtpProvider implements SmsProvider {
 }
 
 /**
- * Fast2SMS bulkV2 provider (https://www.fast2sms.com/dev/bulkV2).
+ * Fast2SMS bulkV2 provider (https://fast2sms.com).
  * Supports Quick SMS (`route=q`, default), DLT (`route=dlt`), or `route=otp` via env vars.
  */
 export class Fast2SmsOtpProvider implements SmsProvider {
@@ -49,7 +52,9 @@ export class Fast2SmsOtpProvider implements SmsProvider {
 
     if (route === 'dlt') {
       if (!senderId || !templateId) {
-        console.error('[Fast2SMS] FAST2SMS_SENDER_ID and FAST2SMS_TEMPLATE_ID are required for DLT route.');
+        console.error(
+          '[Fast2SMS] FAST2SMS_SENDER_ID and FAST2SMS_TEMPLATE_ID are required for DLT route.'
+        );
         throw new Error('DLT SMS configuration incomplete.');
       }
       body.sender_id = senderId;
@@ -64,7 +69,7 @@ export class Fast2SmsOtpProvider implements SmsProvider {
       body.message = messageTemplate.replaceAll('{code}', code);
     }
 
-    const response = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+    const response = await fetch('https://fast2sms.com', {
       method: 'POST',
       headers: {
         authorization: apiKey,
@@ -109,8 +114,13 @@ export function getSmsProvider(): SmsProvider {
     .toLowerCase();
 
   if (configured === 'console') {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('Console OTP provider cannot be used when NODE_ENV=production.');
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.ALLOW_CONSOLE_OTP !== 'true'
+    ) {
+      throw new Error(
+        'Console OTP provider cannot be used when NODE_ENV=production.'
+      );
     }
     return new ConsoleOtpProvider();
   }
