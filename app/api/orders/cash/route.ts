@@ -81,6 +81,15 @@ export async function POST(request: NextRequest) {
     }
 
     const truckData = truckDoc.data()!;
+    if (truckData.isOnline === false) {
+      return NextResponse.json(
+        {
+          error: 'Truck is closed. Orders are disabled until the truck opens.',
+          code: 'truck_closed',
+        },
+        { status: 409 }
+      );
+    }
     const menuById = new Map(menuSnap.docs.map((d) => [d.id, d.data()]));
     const orderItems: OrderItemEntry[] = [];
     let total = 0;

@@ -69,6 +69,9 @@ export function TruckMenuView({
         const data = await res.json();
         if (typeof data.isOnline === 'boolean') {
           setLiveIsOnline(data.isOnline);
+          if (!data.isOnline) {
+            setCart({});
+          }
         }
         if (Array.isArray(data.items)) {
           const nextItems = data.items as MenuItemRecord[];
@@ -167,6 +170,10 @@ export function TruckMenuView({
   const totalPrice = cartEntries.reduce((sum, e) => sum + e.item.price * e.qty, 0);
 
   const adjustCart = (dishId: string, delta: number) => {
+    if (delta > 0 && !liveIsOnline) {
+      setCheckoutError('Truck is closed. Adding items is disabled until the truck opens.');
+      return;
+    }
     const target = menuItems.find((m) => m.id === dishId);
     if (delta > 0 && target && target.isAvailable === false) {
       setCheckoutError(`"${target.name}" is currently unavailable.`);
@@ -187,6 +194,10 @@ export function TruckMenuView({
 
   const initiateUpiOrder = async () => {
     if (cartEntries.length === 0 || placingOrder) return;
+    if (!liveIsOnline) {
+      setCheckoutError('Truck is closed. Orders are disabled until the truck opens.');
+      return;
+    }
     setPlacingOrder(true);
     setCheckoutError(null);
     try {
@@ -232,6 +243,10 @@ export function TruckMenuView({
 
   const submitStaffCashOrder = async (skipDetails: boolean) => {
     if (cartEntries.length === 0 || placingOrder) return;
+    if (!liveIsOnline) {
+      setCheckoutError('Truck is closed. Orders are disabled until the truck opens.');
+      return;
+    }
     setPlacingOrder(true);
     setCheckoutError(null);
     try {
@@ -274,6 +289,10 @@ export function TruckMenuView({
 
   const handleCheckoutClick = () => {
     if (totalQty === 0) return;
+    if (!liveIsOnline) {
+      setCheckoutError('Truck is closed. Orders are disabled until the truck opens.');
+      return;
+    }
     setCheckoutError(null);
     if (canCreateStaffOrder(viewerRole)) {
       if (staffPayMethod === 'cash') {
@@ -499,6 +518,18 @@ export function TruckMenuView({
           <h1 className="font-display-sm text-display-sm text-on-surface break-words">
             {truckName}
           </h1>
+
+          {!liveIsOnline && (
+            <div
+              role="alert"
+              className="rounded-[12px] bg-red-50 border border-red-200 px-3.5 py-2.5 flex items-center gap-2 text-red-800 font-label text-label font-semibold"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[20px] shrink-0">
+                storefront
+              </span>
+              <span>Truck is closed — ordering and adding items are currently disabled.</span>
+            </div>
+          )}
         </div>
 
         {/* Order confirmation banner */}
@@ -655,7 +686,11 @@ export function TruckMenuView({
                       ))}
                     </div>
 
-                    {!isAvailable ? (
+                    {!liveIsOnline ? (
+                      <span className="inline-flex items-center px-3 min-h-[40px] rounded-[10px] bg-surface-container-highest text-secondary font-caption text-caption font-semibold shrink-0">
+                        Truck is closed
+                      </span>
+                    ) : !isAvailable ? (
                       <span className="inline-flex items-center px-3 min-h-[40px] rounded-[10px] bg-surface-container-highest text-secondary font-caption text-caption font-semibold shrink-0">
                         {t('ownerMenu.unavailable')}
                       </span>
@@ -834,11 +869,13 @@ export function TruckMenuView({
               </div>
               <button
                 type="button"
-                disabled={placingOrder}
+                disabled={placingOrder || !liveIsOnline}
                 onClick={handleCheckoutClick}
                 className="min-h-[48px] px-5 rounded-[12px] bg-primary hover:bg-primary-pressed text-white font-label-lg text-label transition disabled:opacity-60"
               >
-                {placingOrder
+                {!liveIsOnline
+                  ? 'Truck is closed'
+                  : placingOrder
                   ? t('common.loading')
                   : canCreateStaffOrder(viewerRole)
                   ? staffPayMethod === 'cash'

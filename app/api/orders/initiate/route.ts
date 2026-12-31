@@ -88,9 +88,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
 
-    if (session.role === 'customer' && truckData.isOnline === false) {
+    if (truckData.isOnline === false) {
       return NextResponse.json(
-        { error: 'This truck is currently offline and not accepting orders.' },
+        {
+          error: 'Truck is closed. Orders are disabled until the truck opens.',
+          code: 'truck_closed',
+        },
         { status: 409 }
       );
     }

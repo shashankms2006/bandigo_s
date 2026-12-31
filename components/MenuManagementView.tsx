@@ -98,6 +98,7 @@ export function MenuManagementView({
   const [staffName, setStaffName] = useState('');
   const [truckName, setTruckName] = useState('');
   const [truckCode, setTruckCode] = useState('');
+  const [truckIsOnline, setTruckIsOnline] = useState<boolean>(true);
   const [signingOut, setSigningOut] = useState(false);
 
   const [items, setItems] = useState<MenuItemRecord[]>([]);
@@ -179,6 +180,13 @@ export function MenuManagementView({
         const s = await statusRes.json();
         setTruckName(String(s.name || ''));
         setTruckCode(String(s.truckCode || ''));
+        if (typeof s.isOnline === 'boolean') {
+          setTruckIsOnline(s.isOnline);
+          if (!s.isOnline) {
+            setCart({});
+            setCheckoutOpen(false);
+          }
+        }
         setStaffName(String(s.user?.name || ''));
         if (typeof s.stats?.readyCount === 'number') {
           setReadyCount(s.stats.readyCount);
@@ -668,6 +676,10 @@ export function MenuManagementView({
 
   // Counter order cart helpers
   const adjustCart = (item: MenuItemRecord, delta: number) => {
+    if (delta > 0 && !truckIsOnline) {
+      setActionError('Truck is closed. Adding items is disabled until the truck opens.');
+      return;
+    }
     if (delta > 0 && item.isAvailable === false) {
       setActionError(`"${item.name}" is currently unavailable.`);
       return;
@@ -694,6 +706,10 @@ export function MenuManagementView({
 
   const submitCounterOrder = async (skipCustomerDetails = false) => {
     if (cartEntries.length === 0 || placingOrder) return;
+    if (!truckIsOnline) {
+      setCheckoutError('Truck is closed. Orders are disabled until the truck opens.');
+      return;
+    }
     if (!truckCode) {
       setCheckoutError('Truck details not loaded yet. Please wait and retry.');
       return;
@@ -897,6 +913,16 @@ export function MenuManagementView({
                 <span>{t('staffDash.refreshOrders')}</span>
               </button>
             </div>
+
+            {roleLoaded && !truckIsOnline && (
+              <div
+                role="alert"
+                className="rounded-[12px] bg-red-50 border border-red-200 px-4 py-3 flex items-center gap-2 text-red-800 font-label text-label font-semibold"
+              >
+                <Icon name="storefront" className="text-[20px] shrink-0" />
+                <span>Truck is closed — ordering and adding items to orders are disabled until the truck opens.</span>
+              </div>
+            )}
 
             {shouldAutoReturn && secondsRemaining <= 30 && !checkoutOpen && !placingOrder && (
               <div className="rounded-[12px] bg-amber-50 border border-amber-300 px-4 py-2.5 flex items-center gap-2 font-label text-label text-amber-900">
@@ -1594,7 +1620,11 @@ export function MenuManagementView({
                           {/* Counter order Add / Quantity controls (Cashier, Owner, All-in-One) */}
                           {canOrder && (
                             <div className="shrink-0">
-                              {!isAvailable ? (
+                              {!truckIsOnline ? (
+                                <span className="inline-flex items-center px-3 min-h-[40px] rounded-[10px] bg-surface-container-highest text-secondary font-caption text-caption font-semibold">
+                                  Truck is closed
+                                </span>
+                              ) : !isAvailable ? (
                                 <span className="inline-flex items-center px-3 min-h-[40px] rounded-[10px] bg-surface-container-highest text-secondary font-caption text-caption font-semibold">
                                   {t('ownerMenu.unavailable')}
                                 </span>
@@ -1982,10 +2012,12 @@ export function MenuManagementView({
                     </button>
                     <button
                       type="submit"
-                      disabled={placingOrder || cartEntries.length === 0}
+                      disabled={placingOrder || !truckIsOnline || cartEntries.length === 0}
                       className="flex-1 min-h-[48px] rounded-[12px] bg-primary hover:bg-primary-pressed text-white font-label-lg text-label disabled:opacity-60"
                     >
-                      {placingOrder
+                      {!truckIsOnline
+                        ? 'Truck is closed'
+                        : placingOrder
                         ? t('ownerMenu.placingOrder')
                         : paymentMethod === 'cash'
                         ? 'Place Cash Order'
