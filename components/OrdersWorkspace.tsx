@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { StaffIdleGuard } from '@/components/StaffIdleGuard';
 import { StaffNavTabs } from '@/components/StaffNavTabs';
+import { showOrderToast } from '@/components/OrderStatusToast';
 import { useI18n } from '@/lib/i18n';
 import {
   getEffectiveItemStatus,
@@ -141,11 +142,14 @@ export function OrdersWorkspace({ station }: OrdersWorkspaceProps) {
                 });
                 setToastMessages((prev) => {
                   const nextToasts = [
-                    ...newlyReady.map((ord) => ({
-                      id: `${ord.id}-${Date.now()}`,
-                      orderNumber: ord.orderNumber,
-                      text: `Order ${ord.orderNumber} is ready for pickup`,
-                    })),
+                    ...newlyReady.map((ord) => {
+                      const label = ord.orderNumber || ord.id.slice(0, 6).toUpperCase();
+                      return {
+                        id: `${ord.id}-${Date.now()}`,
+                        orderNumber: label,
+                        text: `Order ${label} is ready for pickup`,
+                      };
+                    }),
                     ...prev,
                   ];
                   return nextToasts.slice(0, 3);
@@ -196,6 +200,65 @@ export function OrdersWorkspace({ station }: OrdersWorkspaceProps) {
     }, 6_000);
     return () => window.clearTimeout(timer);
   }, [toastMessages]);
+
+  // Check if staff just returned from Cashfree payment gateway -> pop Placed / Rejected toast
+  useEffect(() => {
+    if (station !== 'counter' || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const paymentOrderId = params.get('payment_order_id')?.trim();
+    if (!paymentOrderId) return;
+
+    const cleanUrl = () => {
+      params.delete('payment_order_id');
+      params.delete('cf_order_id');
+      const nextQuery = params.toString();
+      const target = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`;
+      window.history.replaceState({}, '', target);
+    };
+
+    fetch(`/api/orders/${encodeURIComponent(paymentOrderId)}/status`, {
+      cache: 'no-store',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { status?: string; orderNumber?: string | null; payment?: { refundId?: string | null } } | null) => {
+        if (!data?.status) return;
+        if (
+          data.status === 'placed' ||
+          data.status === 'new' ||
+          data.status === 'preparing' ||
+          data.status === 'partially_ready' ||
+          data.status === 'ready'
+        ) {
+          showOrderToast({
+            kind: 'success',
+            title: `Order ${data.orderNumber || ''} placed!`,
+            subtitle: 'UPI payment confirmed and sent to kitchen.',
+            durationMs: 3000,
+          });
+          void loadData();
+        } else if (data.status === 'expired' || data.status === 'expired_refunded') {
+          showOrderToast({
+            kind: 'error',
+            title:
+              data.status === 'expired_refunded'
+                ? 'Order rejected — auto-refund initiated'
+                : 'Order payment expired / rejected',
+            subtitle: data.payment?.refundId
+              ? `Refund ID: ${data.payment.refundId}`
+              : 'Please place a fresh order.',
+            durationMs: 4000,
+          });
+        } else {
+          showOrderToast({
+            kind: 'info',
+            title: 'Payment still pending',
+            subtitle: 'Waiting for UPI confirmation.',
+            durationMs: 3000,
+          });
+        }
+      })
+      .finally(cleanUrl);
+  }, [station, loadData]);
 
   const clearHighlight = (orderId: string) => {
     setHighlightedOrderIds((prev) => {
@@ -395,7 +458,12 @@ export function OrdersWorkspace({ station }: OrdersWorkspaceProps) {
     const q = historySearch.trim().toLowerCase();
     return orders.filter((ord) => {
       if (historyStatus === 'pending') {
-        if (ord.status !== 'new' && ord.status !== 'preparing' && ord.status !== 'partially_ready') {
+        if (
+          ord.status !== 'new' &&
+          ord.status !== 'placed' &&
+          ord.status !== 'preparing' &&
+          ord.status !== 'partially_ready'
+        ) {
           return false;
         }
       } else if (historyStatus === 'ready') {
@@ -857,7 +925,7 @@ export function OrdersWorkspace({ station }: OrdersWorkspaceProps) {
                                     )}
                                     <span>{order.orderNumber}</span>
                                   </span>
-                                  {order.status !== 'new' && (
+                                  {order.status !== 'new' && order.status !== 'placed' && (
                                     <span
                                       className={`px-2.5 py-0.5 rounded-full font-caption text-caption font-semibold ${getOrderStatusBadgeClass(
                                         order.status
@@ -1169,6 +1237,15 @@ export function OrdersWorkspace({ station }: OrdersWorkspaceProps) {
                                     {order.orderNumber}
                                   </span>
                                   <span
+                                    className={`px-2 py-0.5 rounded-full font-caption text-[11px] font-bold uppercase ${
+                                      (order.paymentMethod || 'cash') === 'upi'
+                                        ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
+                                        : 'bg-amber-100 text-amber-900 border border-amber-200'
+                                    }`}
+                                  >
+                                    {(order.paymentMethod || 'cash').toUpperCase()}
+                                  </span>
+                                  <span
                                     className={`px-2.5 py-0.5 rounded-full font-caption text-caption font-semibold ${
                                       isCollected
                                         ? 'bg-white text-secondary border border-outline-variant'
@@ -1334,6 +1411,15 @@ export function OrdersWorkspace({ station }: OrdersWorkspaceProps) {
                                       {order.orderNumber}
                                     </span>
                                     <span
+                                      className={`px-2 py-0.5 rounded-full font-caption text-[11px] font-bold uppercase ${
+                                        (order.paymentMethod || 'cash') === 'upi'
+                                          ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
+                                          : 'bg-amber-100 text-amber-900 border border-amber-200'
+                                      }`}
+                                    >
+                                      {(order.paymentMethod || 'cash').toUpperCase()}
+                                    </span>
+                                    <span
                                       className={`px-2.5 py-0.5 rounded-full font-caption text-caption font-semibold ${getOrderStatusBadgeClass(
                                         order.status
                                       )}`}
@@ -1403,6 +1489,9 @@ export function OrdersWorkspace({ station }: OrdersWorkspaceProps) {
                     </div>
                     <p className="font-caption text-caption text-secondary mt-0.5">
                       {selectedOrder.customerFirstName || 'Walk-in'}
+                      {selectedOrder.customerPhone
+                        ? ` · ${selectedOrder.customerPhone}`
+                        : ''}
                       {selectedOrder.placedByName
                         ? ` · Placed by ${selectedOrder.placedByName}`
                         : ''}
@@ -1472,19 +1561,99 @@ export function OrdersWorkspace({ station }: OrdersWorkspaceProps) {
                   </div>
                 </div>
 
-                {/* Payment Details */}
-                <div className="rounded-[12px] bg-surface-container-low border border-outline-variant p-3 flex items-center justify-between gap-2">
-                  <div>
-                    <p className="font-caption text-[11px] uppercase text-secondary font-semibold">
-                      Payment Details
-                    </p>
-                    <p className="font-label text-label font-semibold text-on-surface uppercase">
-                      {selectedOrder.paymentMethod || 'cash'}
-                    </p>
+                {/* Payment Details (Cash + full UPI details) */}
+                <div className="rounded-[12px] bg-surface-container-low border border-outline-variant p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-caption text-[11px] uppercase text-secondary font-semibold">
+                        Payment Details
+                      </p>
+                      <p className="font-label text-label font-semibold text-on-surface uppercase">
+                        {selectedOrder.paymentMethod || 'cash'}
+                        {selectedOrder.payment?.provider
+                          ? ` · ${selectedOrder.payment.provider.replaceAll('_', ' ')}`
+                          : ''}
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-caption text-caption font-semibold uppercase">
+                      {(
+                        selectedOrder.payment?.status ||
+                        selectedOrder.paymentStatus ||
+                        'paid'
+                      ).replaceAll('_', ' ')}
+                    </span>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-caption text-caption font-semibold uppercase">
-                    {selectedOrder.paymentStatus || 'paid'}
-                  </span>
+
+                  {(selectedOrder.paymentMethod === 'upi' ||
+                    selectedOrder.payment?.method === 'upi') &&
+                    selectedOrder.payment && (
+                      <div className="pt-2 border-t border-outline-variant/60 space-y-1 font-caption text-caption">
+                        {selectedOrder.payment.ownerUpiSnapshot && (
+                          <div className="flex justify-between gap-2">
+                            <span className="text-secondary">Merchant UPI ID</span>
+                            <span className="text-on-surface font-medium break-all text-right">
+                              {selectedOrder.payment.ownerUpiSnapshot}
+                            </span>
+                          </div>
+                        )}
+                        {selectedOrder.payment.utr && (
+                          <div className="flex justify-between gap-2">
+                            <span className="text-secondary">UTR / Bank Ref</span>
+                            <span className="text-on-surface font-medium tabular-nums">
+                              {selectedOrder.payment.utr}
+                            </span>
+                          </div>
+                        )}
+                        {selectedOrder.payment.gatewayPaymentId && (
+                          <div className="flex justify-between gap-2">
+                            <span className="text-secondary">Payment ID</span>
+                            <span className="text-on-surface font-medium tabular-nums">
+                              {selectedOrder.payment.gatewayPaymentId}
+                            </span>
+                          </div>
+                        )}
+                        {selectedOrder.payment.gatewayOrderId && (
+                          <div className="flex justify-between gap-2">
+                            <span className="text-secondary">Gateway Order ID</span>
+                            <span className="text-on-surface font-medium tabular-nums">
+                              {selectedOrder.payment.gatewayOrderId}
+                            </span>
+                          </div>
+                        )}
+                        {selectedOrder.payment.merchantOrderId && (
+                          <div className="flex justify-between gap-2">
+                            <span className="text-secondary">Merchant Order ID</span>
+                            <span className="text-on-surface font-medium tabular-nums truncate max-w-[200px]">
+                              {selectedOrder.payment.merchantOrderId}
+                            </span>
+                          </div>
+                        )}
+                        {selectedOrder.payment.paidAt && (
+                          <div className="flex justify-between gap-2">
+                            <span className="text-secondary">Paid At</span>
+                            <span className="text-on-surface font-medium tabular-nums">
+                              {formatFullTimestamp(selectedOrder.payment.paidAt)}
+                            </span>
+                          </div>
+                        )}
+                        {selectedOrder.payment.refundId && (
+                          <div className="flex justify-between gap-2">
+                            <span className="text-secondary">Refund ID</span>
+                            <span className="text-red-700 font-semibold tabular-nums">
+                              {selectedOrder.payment.refundId}
+                            </span>
+                          </div>
+                        )}
+                        {selectedOrder.payment.refundedAt && (
+                          <div className="flex justify-between gap-2">
+                            <span className="text-secondary">Refunded At</span>
+                            <span className="text-red-700 font-medium tabular-nums">
+                              {formatFullTimestamp(selectedOrder.payment.refundedAt)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                 </div>
 
                 {selectedOrder.note && (

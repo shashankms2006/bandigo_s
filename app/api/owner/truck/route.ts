@@ -33,6 +33,9 @@ export async function GET(request: NextRequest) {
       name: String(data.name || 'BandiGo Truck'),
       truckCode,
       isOnline: Boolean(data.isOnline ?? false),
+      upiId: typeof data.upiId === 'string' ? data.upiId : null,
+      upiPayeeName: typeof data.upiPayeeName === 'string' ? data.upiPayeeName : null,
+      upiEnabled: Boolean(data.upiEnabled ?? false),
     });
   } catch (error) {
     console.error('owner truck GET error:', {

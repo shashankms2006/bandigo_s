@@ -252,47 +252,62 @@ export default function CustomerDashboardPage() {
             ) : (
               <ul className="space-y-2.5">
                 {orders.map((ord) => (
-                  <li
-                    key={ord.id}
-                    className="rounded-[12px] bg-surface-container-low border border-outline-variant p-3 space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-label-lg text-label text-on-surface">
-                        {ord.truckName} · {ord.orderNumber}
-                      </span>
-                      <span className="font-heading text-label font-bold text-primary tabular-nums">
-                        ₹{ord.total}
-                      </span>
-                    </div>
-                    <p className="font-caption text-caption text-secondary">
-                      {ord.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
-                    </p>
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <p
-                        className={`font-caption text-[11px] font-semibold uppercase ${
-                          ord.status === 'ready'
-                            ? 'text-emerald-700'
-                            : ord.status === 'partially_ready'
-                            ? 'text-amber-700'
-                            : 'text-secondary'
-                        }`}
-                      >
-                        {ord.status === 'ready'
-                          ? 'Ready for Pickup!'
-                          : ord.status === 'collected' || ord.status === 'completed'
-                          ? 'Collected'
-                          : ord.status === 'partially_ready'
-                          ? 'Partially Ready'
-                          : ord.status === 'new'
-                          ? 'Pending'
-                          : ord.status}
-                      </p>
-                      {ord.status === 'ready' && ord.customerNotifiedAt && (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-caption text-[11px] font-semibold">
-                          Please collect at counter
+                  <li key={ord.id}>
+                    <Link
+                      href={`/customer/orders/${encodeURIComponent(ord.id)}`}
+                      className="block rounded-[12px] bg-surface-container-low border border-outline-variant hover:border-primary/40 p-3 space-y-1 transition"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-label-lg text-label text-on-surface">
+                          {ord.truckName} · {ord.orderNumber || 'Awaiting payment'}
                         </span>
-                      )}
-                    </div>
+                        <span className="font-heading text-label font-bold text-primary tabular-nums">
+                          ₹{ord.total}
+                        </span>
+                      </div>
+                      <p className="font-caption text-caption text-secondary">
+                        {ord.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <p
+                          className={`font-caption text-[11px] font-semibold uppercase ${
+                            ord.status === 'ready'
+                              ? 'text-emerald-700'
+                              : ord.status === 'expired' || ord.status === 'expired_refunded'
+                              ? 'text-red-700'
+                              : ord.status === 'payment_pending' || ord.status === 'partially_ready'
+                              ? 'text-amber-700'
+                              : 'text-secondary'
+                          }`}
+                        >
+                          {ord.status === 'payment_pending'
+                            ? 'Awaiting UPI Payment'
+                            : ord.status === 'expired'
+                            ? 'Payment Expired'
+                            : ord.status === 'expired_refunded'
+                            ? 'Expired — Auto-Refunded'
+                            : ord.status === 'ready'
+                            ? 'Ready for Pickup!'
+                            : ord.status === 'collected' || ord.status === 'completed'
+                            ? 'Collected'
+                            : ord.status === 'partially_ready'
+                            ? 'Partially Ready'
+                            : ord.status === 'placed' || ord.status === 'new'
+                            ? 'Pending'
+                            : ord.status}
+                        </p>
+                        {ord.status === 'ready' && ord.customerNotifiedAt && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-caption text-[11px] font-semibold">
+                            Please collect at counter
+                          </span>
+                        )}
+                        {ord.status === 'expired_refunded' && ord.payment?.refundId && (
+                          <span className="font-caption text-[10px] text-red-800 tabular-nums">
+                            Refund: {ord.payment.refundId}
+                          </span>
+                        )}
+                      </div>
+                    </Link>
                   </li>
                 ))}
               </ul>

@@ -70,6 +70,9 @@ export interface TruckRecord {
   truckCode: string;
   ownerId: string;
   isOnline: boolean;
+  upiId?: string | null;
+  upiPayeeName?: string | null;
+  upiEnabled?: boolean;
   createdAt: number;
   updatedAt?: number;
   updatedBy?: string;
@@ -157,14 +160,50 @@ export interface MenuItemRecord {
 
 export type OrderItemStatus = 'new' | 'preparing' | 'ready';
 export type OrderStatus =
+  | 'payment_pending'
+  | 'placed'
   | 'new'
   | 'preparing'
   | 'partially_ready'
   | 'ready'
   | 'collected'
-  | 'completed';
+  | 'completed'
+  | 'expired'
+  | 'expired_refunded';
 
 export type PaymentMethod = 'cash' | 'upi' | 'card' | 'online';
+export type PaymentProviderKind = 'cashfree' | 'mock' | 'counter_cash';
+export type PaymentStatus =
+  | 'pending'
+  | 'captured'
+  | 'cash_collected'
+  | 'failed'
+  | 'refund_initiated'
+  | 'refund_failed'
+  | 'refunded';
+
+export type RefundState = 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'FAILED';
+
+export interface OrderPaymentInfo {
+  method: 'upi' | 'cash';
+  provider: PaymentProviderKind;
+  status: PaymentStatus;
+  merchantOrderId: string | null;
+  gatewayOrderId?: string | null;
+  gatewayPaymentId?: string | null;
+  paymentSessionId?: string | null;
+  gatewayTransactionId: string | null;
+  utr?: string | null;
+  amountPaise: number;
+  ownerUpiSnapshot: string | null;
+  collectedByStaffId: string | null;
+  collectedByStaffName: string | null;
+  paidAt: number | null;
+  merchantRefundId?: string | null;
+  refundId: string | null;
+  refundState?: RefundState | null;
+  refundedAt: number | null;
+}
 
 export interface OrderItemEntry {
   dishId: string;
@@ -193,18 +232,22 @@ export interface OrderActionEntry {
 
 export interface OrderRecord {
   id: string;
-  orderNumber: string;
+  orderNumber: string | null;
   truckId: string;
   truckCode: string;
   truckName: string;
   customerId: string | null;
   customerFirstName: string;
+  customerPhone?: string | null;
+  customerEmail?: string | null;
+  placedByStaffId?: string | null;
   items: OrderItemEntry[];
   total: number;
   status: OrderStatus;
   note?: string;
   createdAt: number;
   updatedAt: number;
+  expiresAt?: number | null;
   readyAt?: number | null;
   collectedAt?: number | null;
   customerNotifiedAt?: number | null;
@@ -212,6 +255,7 @@ export interface OrderRecord {
   placedByRole?: UserRole;
   paymentMethod?: PaymentMethod;
   paymentStatus?: 'paid' | 'pending';
+  payment?: OrderPaymentInfo;
   lastActionByName?: string;
   lastActionByRole?: UserRole;
   actionLog?: OrderActionEntry[];

@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { requireReverification, requireSession } from '@/lib/auth-server';
 import type {
   OrderItemEntry,
+  OrderPaymentInfo,
   OrderRecord,
   OrderStatus,
   PaymentMethod,
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
         const d = doc.data();
         return {
           id: doc.id,
-          orderNumber: String(d.orderNumber || doc.id.slice(0, 6)),
+          orderNumber: (d.orderNumber as string | null) ?? null,
           truckId: String(d.truckId || ''),
           truckCode: String(d.truckCode || ''),
           truckName: String(d.truckName || 'BandiGo Truck'),
@@ -47,12 +48,14 @@ export async function GET(request: NextRequest) {
           note: typeof d.note === 'string' ? d.note : '',
           createdAt: Number(d.createdAt || 0),
           updatedAt: Number(d.updatedAt || 0),
+          expiresAt: typeof d.expiresAt === 'number' ? d.expiresAt : null,
           readyAt: typeof d.readyAt === 'number' ? d.readyAt : null,
           collectedAt: typeof d.collectedAt === 'number' ? d.collectedAt : null,
           customerNotifiedAt:
             typeof d.customerNotifiedAt === 'number' ? d.customerNotifiedAt : null,
-          paymentMethod: (d.paymentMethod as PaymentMethod | undefined) || 'online',
+          paymentMethod: (d.paymentMethod as PaymentMethod | undefined) || 'upi',
           paymentStatus: (d.paymentStatus === 'pending' ? 'pending' : 'paid') as 'paid' | 'pending',
+          payment: d.payment as OrderPaymentInfo | undefined,
         };
       })
       .sort((a, b) => b.createdAt - a.createdAt)

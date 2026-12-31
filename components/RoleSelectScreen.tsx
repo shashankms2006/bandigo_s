@@ -6,6 +6,7 @@ import { AuthShell } from './AuthShell';
 import { CustomerShell } from './CustomerShell';
 import { Icon } from './Icon';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { PolicyFooter } from './PolicyFooter';
 import { StaffPinUnlock, type TrustedStaffDeviceState } from './StaffPinUnlock';
 import { useI18n } from '@/lib/i18n';
 import type { StaffRole, UserRole } from '@/lib/types';
@@ -495,6 +496,7 @@ export function RoleSelectScreen() {
               {t('common.privacy')}
             </button>
           </p>
+          <PolicyFooter className="pt-1" />
         </div>
       </section>
 

@@ -13,6 +13,7 @@ import { I18nProvider } from '@/lib/i18n';
 import { StatusBanners } from '@/components/StatusBanners';
 import { DevOtpPopup } from '@/components/DevOtpPopup';
 import { CustomerOrderReadyPopup } from '@/components/CustomerOrderReadyPopup';
+import { OrderStatusToast } from '@/components/OrderStatusToast';
 import { LANG_COOKIE_NAME, isValidLangCode } from '@/lib/cookies';
 import type { LangCode } from '@/lib/types';
 
@@ -93,6 +94,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-background text-on-background font-body antialiased">
         <I18nProvider initialLang={initialLang}>
           <StatusBanners />
+          <OrderStatusToast />
           <DevOtpPopup />
           <CustomerOrderReadyPopup />
           {children}

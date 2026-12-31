@@ -140,6 +140,8 @@ export default async function TruckMenuPage({
       truckName={truckName}
       truckCode={truckCode}
       isOnline={isOnline}
+      upiEnabled={Boolean(truckData.upiEnabled ?? false)}
+      upiPayeeName={typeof truckData.upiPayeeName === 'string' ? truckData.upiPayeeName : null}
       viewerName={rememberedName}
       viewerRole={session?.role ?? null}
       isAuthenticated={Boolean(session)}

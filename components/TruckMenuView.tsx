@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ReverifyModal } from '@/components/ReverifyModal';
+import { openCashfreeUpiCheckout } from '@/lib/cashfree-checkout';
+import { showOrderToast } from '@/components/OrderStatusToast';
 import { useI18n } from '@/lib/i18n';
 import { canCreateStaffOrder } from '@/lib/roles';
 import {
@@ -18,6 +20,8 @@ interface TruckMenuViewProps {
   truckName: string;
   truckCode: string;
   isOnline: boolean;
+  upiEnabled?: boolean;
+  upiPayeeName?: string | null;
   viewerName: string | null;
   viewerRole?: UserRole | null;
   isAuthenticated: boolean;
@@ -31,6 +35,8 @@ export function TruckMenuView({
   truckName,
   truckCode,
   isOnline,
+  upiEnabled = false,
+  upiPayeeName = null,
   viewerName,
   viewerRole = null,
   isAuthenticated,
@@ -105,12 +111,33 @@ export function TruckMenuView({
     };
   }, [truckCode]);
 
-  // Cart & Checkout state (browsing requires no account; checkout requires auth + reverify)
+  // Cart & Checkout state (browsing requires no account; customer UPI checkout requires auth + reverify)
   const [cart, setCart] = useState<Record<string, number>>({});
   const [showReverify, setShowReverify] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [placedOrderNumber, setPlacedOrderNumber] = useState<string | null>(null);
+  const [staffPayMethod, setStaffPayMethod] = useState<'cash' | 'upi'>('cash');
+  const [showStaffCashModal, setShowStaffCashModal] = useState(false);
+  const [walkInName, setWalkInName] = useState('');
+  const [walkInPhone, setWalkInPhone] = useState('');
+
+  // Restore cart if redirected from "Place Fresh Order" on an expired/refunded order
+  useEffect(() => {
+    try {
+      const key = `bandigo_reorder_${truckCode}`;
+      const raw = window.sessionStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, number>;
+        if (parsed && typeof parsed === 'object') {
+          setCart(parsed);
+        }
+        window.sessionStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }, [truckCode]);
 
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
@@ -158,12 +185,12 @@ export function TruckMenuView({
     });
   };
 
-  const submitOrderToServer = async () => {
+  const initiateUpiOrder = async () => {
     if (cartEntries.length === 0 || placingOrder) return;
     setPlacingOrder(true);
     setCheckoutError(null);
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetch('/api/orders/initiate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -171,7 +198,7 @@ export function TruckMenuView({
           items: cartEntries.map((e) => ({ dishId: e.item.id, quantity: e.qty })),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
         router.push(`/auth?role=customer&next=${encodeURIComponent(`/t/${truckCode}`)}`);
         return;
@@ -181,11 +208,63 @@ export function TruckMenuView({
         return;
       }
       if (!res.ok) {
-        setCheckoutError(data.error || 'Could not place order.');
+        setCheckoutError(String(data.error || 'Could not initiate UPI payment.'));
         return;
       }
       setCart({});
-      setPlacedOrderNumber(String(data.order?.orderNumber || 'OK'));
+      if (data.provider === 'cashfree' && typeof data.paymentSessionId === 'string' && data.paymentSessionId) {
+        await openCashfreeUpiCheckout({
+          paymentSessionId: data.paymentSessionId,
+          redirectTarget: '_self',
+          onError: (msg) => setCheckoutError(msg),
+        });
+      } else if (typeof data.redirectUrl === 'string' && data.redirectUrl) {
+        router.push(data.redirectUrl);
+      } else if (data.orderId) {
+        router.push(`/customer/orders/${data.orderId}`);
+      }
+    } catch {
+      setCheckoutError(t('errors.network'));
+    } finally {
+      setPlacingOrder(false);
+    }
+  };
+
+  const submitStaffCashOrder = async (skipDetails: boolean) => {
+    if (cartEntries.length === 0 || placingOrder) return;
+    setPlacingOrder(true);
+    setCheckoutError(null);
+    try {
+      const res = await fetch('/api/orders/cash', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: cartEntries.map((e) => ({ dishId: e.item.id, quantity: e.qty })),
+          ...(skipDetails
+            ? {}
+            : {
+                customerName: walkInName.trim() || undefined,
+                customerPhone: walkInPhone.trim() || undefined,
+              }),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCheckoutError(String(data.error || 'Could not place cash order.'));
+        return;
+      }
+      setCart({});
+      setWalkInName('');
+      setWalkInPhone('');
+      setShowStaffCashModal(false);
+      const num = String(data.order?.orderNumber || 'OK');
+      setPlacedOrderNumber(num);
+      showOrderToast({
+        kind: 'success',
+        title: `Order ${num} placed!`,
+        subtitle: 'Cash order sent to kitchen.',
+        durationMs: 3000,
+      });
     } catch {
       setCheckoutError(t('errors.network'));
     } finally {
@@ -197,7 +276,11 @@ export function TruckMenuView({
     if (totalQty === 0) return;
     setCheckoutError(null);
     if (canCreateStaffOrder(viewerRole)) {
-      void submitOrderToServer();
+      if (staffPayMethod === 'cash') {
+        setShowStaffCashModal(true);
+      } else {
+        void initiateUpiOrder();
+      }
       return;
     }
     if (!isCustomerSession && !isAuthenticated) {
@@ -718,9 +801,27 @@ export function TruckMenuView({
       {/* Sticky Checkout Bar */}
       {totalQty > 0 && (
         <div className="fixed bottom-4 left-0 right-0 z-30 px-5 flex justify-center">
-          <div className="w-full max-w-[390px] rounded-[16px] bg-[#1C1C1C] text-white shadow-ambient px-4 py-3 space-y-2">
+          <div className="w-full max-w-[390px] rounded-[16px] bg-[#1C1C1C] text-white shadow-ambient px-4 py-3 space-y-2.5">
             {checkoutError && (
               <p className="font-caption text-caption text-amber-300">{checkoutError}</p>
+            )}
+            {canCreateStaffOrder(viewerRole) && (
+              <div className="grid grid-cols-2 gap-1.5 bg-white/10 p-1 rounded-[10px]">
+                {(['cash', 'upi'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setStaffPayMethod(m)}
+                    className={`min-h-[34px] rounded-[8px] font-caption text-caption font-semibold uppercase transition ${
+                      staffPayMethod === m
+                        ? 'bg-white text-[#1C1C1C]'
+                        : 'text-white/80 hover:text-white'
+                    }`}
+                  >
+                    {m === 'cash' ? 'Cash (Walk-up)' : 'UPI'}
+                  </button>
+                ))}
+              </div>
             )}
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -737,14 +838,81 @@ export function TruckMenuView({
                 onClick={handleCheckoutClick}
                 className="min-h-[48px] px-5 rounded-[12px] bg-primary hover:bg-primary-pressed text-white font-label-lg text-label transition disabled:opacity-60"
               >
-                {placingOrder ? t('common.loading') : t('customer.checkoutBtn')}
+                {placingOrder
+                  ? t('common.loading')
+                  : canCreateStaffOrder(viewerRole)
+                  ? staffPayMethod === 'cash'
+                    ? 'Place Cash Order'
+                    : 'Pay via UPI'
+                  : 'Pay via UPI'}
+              </button>
+            </div>
+            {!canCreateStaffOrder(viewerRole) && (
+              <p className="font-caption text-[11px] text-white/70 text-center">
+                UPI pre-payment only{upiPayeeName ? ` · Paying ${upiPayeeName}` : ''}
+                {!upiEnabled ? ' (Dev mock enabled)' : ''}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Staff Cash Walk-up Details Modal */}
+      {showStaffCashModal && canCreateStaffOrder(viewerRole) && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-5"
+          onClick={() => !placingOrder && setShowStaffCashModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[390px] bg-white rounded-[16px] shadow-ambient border border-outline-variant p-5 space-y-4"
+          >
+            <h2 className="font-heading text-heading text-on-surface">
+              Cash Walk-up Order · ₹{totalPrice}
+            </h2>
+            <p className="font-caption text-caption text-secondary">
+              Customer details are optional for walk-up cash orders.
+            </p>
+            <div className="space-y-3">
+              <input
+                type="text"
+                maxLength={60}
+                value={walkInName}
+                onChange={(e) => setWalkInName(e.target.value)}
+                placeholder="Customer Name (optional)"
+                className="w-full h-12 px-3 rounded-[10px] bg-surface-container-low border border-outline-variant font-body text-label"
+              />
+              <input
+                type="tel"
+                maxLength={16}
+                value={walkInPhone}
+                onChange={(e) => setWalkInPhone(e.target.value)}
+                placeholder="Mobile Number e.g. 9876543210 (optional)"
+                className="w-full h-12 px-3 rounded-[10px] bg-surface-container-low border border-outline-variant font-body text-label"
+              />
+            </div>
+            {checkoutError && (
+              <p role="alert" className="font-caption text-caption text-error">
+                {checkoutError}
+              </p>
+            )}
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={placingOrder}
+                onClick={() => void submitStaffCashOrder(false)}
+                className="w-full min-h-[48px] rounded-[12px] bg-primary hover:bg-primary-pressed text-white font-label-lg text-label font-semibold disabled:opacity-60"
+              >
+                {placingOrder ? 'Placing…' : 'Place Cash Order'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Re-verify before payment */}
+      {/* Re-verify before UPI payment (Customers only) */}
       <ReverifyModal
         open={showReverify}
         title={t('reverify.paymentTitle')}
@@ -752,7 +920,7 @@ export function TruckMenuView({
         onClose={() => setShowReverify(false)}
         onVerified={() => {
           setShowReverify(false);
-          void submitOrderToServer();
+          void initiateUpiOrder();
         }}
       />
     </div>

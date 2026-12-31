@@ -18,8 +18,20 @@ export function isCollectedStatus(status: OrderStatus | string | null | undefine
   return status === 'collected' || status === 'completed';
 }
 
+export function isHiddenFromStaffStatus(status: OrderStatus | string | null | undefined): boolean {
+  return (
+    status === 'payment_pending' ||
+    status === 'expired' ||
+    status === 'expired_refunded'
+  );
+}
+
 export function isOrderActiveInKitchen(status: OrderStatus | string | null | undefined): boolean {
-  return !isCollectedStatus(status);
+  return !isCollectedStatus(status) && !isHiddenFromStaffStatus(status);
+}
+
+export function isPendingOrderStatus(status: OrderStatus | string | null | undefined): boolean {
+  return status === 'placed' || status === 'new';
 }
 
 export function getEffectiveItemStatus(
@@ -60,7 +72,7 @@ export function deriveOrderStatusFromItems(
   if (preparingCount > 0) {
     return 'preparing';
   }
-  return 'new';
+  return currentStatus === 'placed' ? 'placed' : 'new';
 }
 
 export function getOrderItemKey(item: Pick<OrderItemEntry, 'dishId' | 'name'>): string {
@@ -78,7 +90,7 @@ export function isItemVisibleOnKds(params: {
   nowMs: number;
 }): boolean {
   const { itemStatus, itemReadyAt, orderStatus, orderReadyAt, orderUpdatedAt, nowMs } = params;
-  if (isCollectedStatus(orderStatus)) return false;
+  if (isCollectedStatus(orderStatus) || isHiddenFromStaffStatus(orderStatus)) return false;
   if (itemStatus !== 'ready') return true;
   const readyTs = itemReadyAt || orderReadyAt || orderUpdatedAt || 0;
   if (!readyTs) return true;
@@ -86,7 +98,7 @@ export function isItemVisibleOnKds(params: {
 }
 
 export function isOrderVisibleOnKds(order: OrderRecord, nowMs: number): boolean {
-  if (isCollectedStatus(order.status)) return false;
+  if (isCollectedStatus(order.status) || isHiddenFromStaffStatus(order.status)) return false;
   if (order.status !== 'ready') return true;
   const readyTs = order.readyAt || order.updatedAt || 0;
   if (!readyTs) return true;
@@ -156,6 +168,9 @@ export function getOrderTimeStyle(createdAt: number, nowMs: number): OrderTimeSt
 
 export function getOrderStatusLabel(status: OrderStatus): string {
   switch (status) {
+    case 'payment_pending':
+      return 'Awaiting Payment';
+    case 'placed':
     case 'new':
       return 'Pending';
     case 'preparing':
@@ -167,6 +182,10 @@ export function getOrderStatusLabel(status: OrderStatus): string {
     case 'collected':
     case 'completed':
       return 'Collected';
+    case 'expired':
+      return 'Expired';
+    case 'expired_refunded':
+      return 'Expired (Refunded)';
     default:
       return status;
   }
@@ -180,9 +199,15 @@ export function getOrderStatusBadgeClass(status: OrderStatus): string {
       return 'bg-amber-50 text-amber-800 border border-amber-300';
     case 'preparing':
       return 'bg-blue-50 text-blue-700 border border-blue-200';
+    case 'payment_pending':
+      return 'bg-amber-50 text-amber-800 border border-amber-300';
+    case 'expired':
+    case 'expired_refunded':
+      return 'bg-red-50 text-red-700 border border-red-200';
     case 'collected':
     case 'completed':
       return 'bg-surface-container-low text-secondary border border-outline-variant';
+    case 'placed':
     case 'new':
     default:
       return 'bg-primary-tint text-primary border border-primary/20';
@@ -228,7 +253,9 @@ export function groupOrdersByItemFIFO(
   orders: ReadonlyArray<OrderRecord>,
   nowMs?: number
 ): ItemWiseGroup[] {
-  const activeOrders = orders.filter((o) => !isCollectedStatus(o.status));
+  const activeOrders = orders.filter(
+    (o) => !isCollectedStatus(o.status) && !isHiddenFromStaffStatus(o.status)
+  );
 
   const map = new Map<
     string,
@@ -280,7 +307,7 @@ export function groupOrdersByItemFIFO(
       }
       group.rawEntries.push({
         orderId: order.id,
-        orderNumber: order.orderNumber,
+        orderNumber: order.orderNumber || order.id.slice(0, 6).toUpperCase(),
         customerFirstName: order.customerFirstName,
         placedByName: order.placedByName || order.customerFirstName || '',
         createdAt: order.createdAt,
@@ -390,7 +417,7 @@ export function findBlockingFifoOrder(params: {
   const earlierMatches: Array<{ orderId: string; orderNumber: string; createdAt: number }> = [];
 
   for (const order of allActiveOrders) {
-    if (isCollectedStatus(order.status)) continue;
+    if (isCollectedStatus(order.status) || isHiddenFromStaffStatus(order.status)) continue;
     if (order.id === targetOrderId) continue;
 
     const isEarlier =
@@ -405,7 +432,7 @@ export function findBlockingFifoOrder(params: {
       if (blocks) {
         earlierMatches.push({
           orderId: order.id,
-          orderNumber: order.orderNumber,
+          orderNumber: order.orderNumber || order.id.slice(0, 6).toUpperCase(),
           createdAt: order.createdAt,
         });
         break;

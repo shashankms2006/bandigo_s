@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { requireStaffSession } from '@/lib/auth-server';
-import { getEffectiveItemStatus, isCollectedStatus } from '@/lib/orders';
+import { getEffectiveItemStatus, isCollectedStatus, isHiddenFromStaffStatus } from '@/lib/orders';
 import type {
   OrderItemEntry,
+  OrderPaymentInfo,
   OrderRecord,
   OrderStatus,
   PaymentMethod,
@@ -26,6 +27,10 @@ export async function GET(request: NextRequest) {
       .get();
 
     const allOrders: OrderRecord[] = snap.docs
+      .filter((doc) => {
+        const status = (doc.data()?.status as OrderStatus) || 'new';
+        return !isHiddenFromStaffStatus(status);
+      })
       .map((doc) => {
         const d = doc.data();
         const status = (d.status as OrderStatus) || 'new';
@@ -37,18 +42,21 @@ export async function GET(request: NextRequest) {
 
         return {
           id: doc.id,
-          orderNumber: String(d.orderNumber || doc.id.slice(0, 6)),
+          orderNumber: (d.orderNumber as string | null) ?? doc.id.slice(0, 6),
           truckId: String(d.truckId || session.truckId),
           truckCode: String(d.truckCode || ''),
           truckName: String(d.truckName || ''),
           customerId: null,
-          customerFirstName: String(d.customerFirstName || 'Guest'),
+          customerFirstName: String(d.customerFirstName || 'Walk-in'),
+          customerPhone: typeof d.customerPhone === 'string' ? d.customerPhone : null,
+          placedByStaffId: typeof d.placedByStaffId === 'string' ? d.placedByStaffId : null,
           items,
           total: Number(d.total || 0),
           status,
           note: typeof d.note === 'string' ? d.note : '',
           createdAt: Number(d.createdAt || 0),
           updatedAt: Number(d.updatedAt || 0),
+          expiresAt: typeof d.expiresAt === 'number' ? d.expiresAt : null,
           readyAt: typeof d.readyAt === 'number' ? d.readyAt : null,
           collectedAt: typeof d.collectedAt === 'number' ? d.collectedAt : null,
           customerNotifiedAt:
@@ -62,6 +70,7 @@ export async function GET(request: NextRequest) {
           placedByRole: d.placedByRole as UserRole | undefined,
           paymentMethod: (d.paymentMethod as PaymentMethod | undefined) || 'cash',
           paymentStatus: (d.paymentStatus === 'pending' ? 'pending' : 'paid') as 'paid' | 'pending',
+          payment: d.payment as OrderPaymentInfo | undefined,
           lastActionByName:
             typeof d.lastActionByName === 'string' ? d.lastActionByName : undefined,
           lastActionByRole: d.lastActionByRole as UserRole | undefined,

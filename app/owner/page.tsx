@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { OwnerUpiSettingsCard } from '@/components/OwnerUpiSettingsCard';
 import { StaffIdleGuard } from '@/components/StaffIdleGuard';
 import { StaffNavTabs } from '@/components/StaffNavTabs';
 import { useI18n } from '@/lib/i18n';
@@ -16,6 +17,9 @@ interface OwnerStatusResponse {
   truckCode: string;
   name: string;
   isOnline: boolean;
+  upiId?: string | null;
+  upiPayeeName?: string | null;
+  upiEnabled?: boolean;
   stats?: {
     todayOrders: number;
     todayItemsSold: number;
@@ -304,6 +308,27 @@ export default function OwnerDashboardPage() {
             )}
           </div>
         </section>
+
+        {/* Owner UPI Payout Settings */}
+        {data?.truckId && (
+          <OwnerUpiSettingsCard
+            initialUpiId={data.upiId ?? null}
+            initialUpiPayeeName={data.upiPayeeName ?? null}
+            initialUpiEnabled={Boolean(data.upiEnabled)}
+            onSaved={(upi) => {
+              setData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      upiId: upi.upiId,
+                      upiPayeeName: upi.upiPayeeName,
+                      upiEnabled: upi.upiEnabled,
+                    }
+                  : prev
+              );
+            }}
+          />
+        )}
 
         {/* Navigation Cards */}
         {role === 'all_in_one' && (

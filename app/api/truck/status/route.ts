@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/cookies';
 import { isStaffRole } from '@/lib/roles';
+import { isHiddenFromStaffStatus } from '@/lib/orders';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -57,6 +58,7 @@ export async function GET(request: NextRequest) {
 
     for (const doc of ordersSnap.docs) {
       const d = doc.data();
+      if (isHiddenFromStaffStatus(d.status)) continue;
       if (d.status === 'ready') {
         readyCount += 1;
       }
@@ -78,6 +80,10 @@ export async function GET(request: NextRequest) {
       truckCode: String(truckData?.truckCode || ''),
       name: String(truckData?.name || 'BandiGo Truck'),
       isOnline: Boolean(truckData?.isOnline ?? false),
+      upiId: typeof truckData?.upiId === 'string' ? truckData.upiId : null,
+      upiPayeeName:
+        typeof truckData?.upiPayeeName === 'string' ? truckData.upiPayeeName : null,
+      upiEnabled: Boolean(truckData?.upiEnabled ?? false),
       stats: {
         todayOrders,
         todayItemsSold,

@@ -7,6 +7,8 @@ import { Icon } from '@/components/Icon';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { StaffIdleGuard } from '@/components/StaffIdleGuard';
 import { StaffNavTabs } from '@/components/StaffNavTabs';
+import { openCashfreeUpiCheckout } from '@/lib/cashfree-checkout';
+import { showOrderToast } from '@/components/OrderStatusToast';
 import { useI18n } from '@/lib/i18n';
 import {
   canAddMenuItem,
@@ -147,7 +149,9 @@ export function MenuManagementView({
   const [cart, setCart] = useState<Record<string, number>>({});
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [orderNote, setOrderNote] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'upi' | 'card'>('cash');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'upi'>('cash');
   const [readyCount, setReadyCount] = useState(0);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -688,8 +692,7 @@ export function MenuManagementView({
   const totalQty = cartEntries.reduce((sum, e) => sum + e.qty, 0);
   const totalPrice = cartEntries.reduce((sum, e) => sum + e.item.price * e.qty, 0);
 
-  const handlePlaceCounterOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitCounterOrder = async (skipCustomerDetails = false) => {
     if (cartEntries.length === 0 || placingOrder) return;
     if (!truckCode) {
       setCheckoutError('Truck details not loaded yet. Please wait and retry.');
@@ -699,40 +702,96 @@ export function MenuManagementView({
     setPlacingOrder(true);
     setCheckoutError(null);
     try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          truckCode,
-          items: cartEntries.map((entry) => ({
-            dishId: entry.item.id,
-            quantity: entry.qty,
-          })),
-          paymentMethod,
-          ...(orderNote.trim() ? { note: orderNote.trim() } : {}),
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setCheckoutError(String(data.error || 'Could not place order.'));
-        await loadData();
-        return;
+      const itemsPayload = cartEntries.map((entry) => ({
+        dishId: entry.item.id,
+        quantity: entry.qty,
+      }));
+
+      if (paymentMethod === 'cash') {
+        const res = await fetch('/api/orders/cash', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: itemsPayload,
+            ...(orderNote.trim() ? { note: orderNote.trim() } : {}),
+            ...(skipCustomerDetails
+              ? {}
+              : {
+                  customerName: customerName.trim() || undefined,
+                  customerPhone: customerPhone.trim() || undefined,
+                }),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setCheckoutError(String(data.error || 'Could not place cash order.'));
+          await loadData();
+          return;
+        }
+        setCart({});
+        setOrderNote('');
+        setCustomerName('');
+        setCustomerPhone('');
+        setPaymentMethod('cash');
+        setCheckoutOpen(false);
+        const orderNum = String(data.order?.orderNumber || 'OK');
+        setPlacedOrderNumber(orderNum);
+        setActionSuccess(
+          t('ownerMenu.orderCreated', {
+            number: orderNum,
+          })
+        );
+        showOrderToast({
+          kind: 'success',
+          title: `Counter order ${orderNum} placed!`,
+          subtitle: 'Cash order sent to kitchen.',
+          durationMs: 3000,
+        });
+      } else {
+        const res = await fetch('/api/orders/initiate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            truckCode,
+            items: itemsPayload,
+            ...(orderNote.trim() ? { note: orderNote.trim() } : {}),
+            customerName: customerName.trim() || undefined,
+            customerPhone: customerPhone.trim() || undefined,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setCheckoutError(String(data.error || 'Could not initiate UPI payment.'));
+          await loadData();
+          return;
+        }
+        setCart({});
+        setOrderNote('');
+        setCustomerName('');
+        setCustomerPhone('');
+        setCheckoutOpen(false);
+        if (data.provider === 'cashfree' && typeof data.paymentSessionId === 'string' && data.paymentSessionId) {
+          await openCashfreeUpiCheckout({
+            paymentSessionId: data.paymentSessionId,
+            redirectTarget: '_self',
+            onError: (msg) => setActionError(msg),
+          });
+        } else if (typeof data.redirectUrl === 'string' && data.redirectUrl) {
+          router.push(data.redirectUrl);
+        } else {
+          router.push('/counter');
+        }
       }
-      setCart({});
-      setOrderNote('');
-      setPaymentMethod('cash');
-      setCheckoutOpen(false);
-      setPlacedOrderNumber(String(data.order?.orderNumber || 'OK'));
-      setActionSuccess(
-        t('ownerMenu.orderCreated', {
-          number: String(data.order?.orderNumber || 'OK'),
-        })
-      );
     } catch {
       setCheckoutError(t('errors.network'));
     } finally {
       setPlacingOrder(false);
     }
+  };
+
+  const handlePlaceCounterOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitCounterOrder(false);
   };
 
   const backHref =
@@ -1823,8 +1882,8 @@ export function MenuManagementView({
                   <span className="block font-label text-label font-semibold text-on-surface mb-1.5">
                     Payment method
                   </span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['cash', 'upi', 'card'] as const).map((pm) => (
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['cash', 'upi'] as const).map((pm) => (
                       <button
                         key={pm}
                         type="button"
@@ -1835,9 +1894,46 @@ export function MenuManagementView({
                             : 'bg-surface-container-low border-outline-variant text-secondary hover:text-on-surface'
                         }`}
                       >
-                        {pm}
+                        {pm === 'cash' ? 'Cash (Walk-up)' : 'UPI'}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor="counter-customer-name"
+                      className="block font-caption text-caption font-semibold text-secondary mb-1"
+                    >
+                      Customer Name (optional)
+                    </label>
+                    <input
+                      id="counter-customer-name"
+                      type="text"
+                      maxLength={60}
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Walk-in"
+                      className="w-full h-11 px-3 rounded-[10px] bg-surface-container-low border border-outline-variant font-body text-label focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="counter-customer-phone"
+                      className="block font-caption text-caption font-semibold text-secondary mb-1"
+                    >
+                      Mobile Number (optional)
+                    </label>
+                    <input
+                      id="counter-customer-phone"
+                      type="tel"
+                      maxLength={16}
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="9876543210"
+                      className="w-full h-11 px-3 rounded-[10px] bg-surface-container-low border border-outline-variant font-body text-label focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
                   </div>
                 </div>
 
@@ -1846,7 +1942,7 @@ export function MenuManagementView({
                     htmlFor="counter-order-note"
                     className="block font-label text-label font-semibold text-on-surface mb-1"
                   >
-                    {t('ownerMenu.walkInPlaceholder')}
+                    Kitchen Note (optional)
                   </label>
                   <input
                     id="counter-order-note"
@@ -1854,7 +1950,7 @@ export function MenuManagementView({
                     maxLength={160}
                     value={orderNote}
                     onChange={(e) => setOrderNote(e.target.value)}
-                    placeholder="e.g. Rahul / Less spicy"
+                    placeholder="e.g. Less spicy"
                     className="w-full h-12 px-3 rounded-[10px] bg-surface-container-low border border-outline-variant font-body text-label focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
@@ -1874,24 +1970,28 @@ export function MenuManagementView({
                   </p>
                 )}
 
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    disabled={placingOrder}
-                    onClick={() => setCheckoutOpen(false)}
-                    className="flex-1 min-h-[48px] rounded-[12px] border border-outline-variant font-label text-label font-semibold"
-                  >
-                    {t('common.cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={placingOrder || cartEntries.length === 0}
-                    className="flex-1 min-h-[48px] rounded-[12px] bg-primary hover:bg-primary-pressed text-white font-label-lg text-label disabled:opacity-60"
-                  >
-                    {placingOrder
-                      ? t('ownerMenu.placingOrder')
-                      : t('ownerMenu.confirmOrder')}
-                  </button>
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={placingOrder}
+                      onClick={() => setCheckoutOpen(false)}
+                      className="flex-1 min-h-[48px] rounded-[12px] border border-outline-variant font-label text-label font-semibold"
+                    >
+                      {t('common.cancel')}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={placingOrder || cartEntries.length === 0}
+                      className="flex-1 min-h-[48px] rounded-[12px] bg-primary hover:bg-primary-pressed text-white font-label-lg text-label disabled:opacity-60"
+                    >
+                      {placingOrder
+                        ? t('ownerMenu.placingOrder')
+                        : paymentMethod === 'cash'
+                        ? 'Place Cash Order'
+                        : 'Initiate UPI Payment'}
+                    </button>
+                  </div>
                 </div>
               </form>
             </div>
